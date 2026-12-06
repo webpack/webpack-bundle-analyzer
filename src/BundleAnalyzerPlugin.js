@@ -235,6 +235,7 @@ class BundleAnalyzerPlugin {
       (await this.server).updateChartData(
         stats,
         this.getBundleDirFromCompiler(compiler),
+        compiler.outputFileSystem,
       );
     } else {
       this.server = viewer.startServer(stats, {
@@ -244,6 +245,7 @@ class BundleAnalyzerPlugin {
         reportTitle: this.opts.reportTitle,
         compressionAlgorithm: this.opts.compressionAlgorithm,
         bundleDir: this.getBundleDirFromCompiler(compiler),
+        outputFileSystem: compiler.outputFileSystem,
         logger: this.logger,
         defaultSizes: this.opts.defaultSizes,
         excludeAssets: this.opts.excludeAssets,
@@ -265,6 +267,7 @@ class BundleAnalyzerPlugin {
       ),
       compressionAlgorithm: this.opts.compressionAlgorithm,
       bundleDir: this.getBundleDirFromCompiler(compiler),
+      outputFileSystem: compiler.outputFileSystem,
       logger: this.logger,
       excludeAssets: this.opts.excludeAssets,
     });
@@ -285,6 +288,7 @@ class BundleAnalyzerPlugin {
       reportTitle: this.opts.reportTitle,
       compressionAlgorithm: this.opts.compressionAlgorithm,
       bundleDir: this.getBundleDirFromCompiler(compiler),
+      outputFileSystem: compiler.outputFileSystem,
       logger: this.logger,
       defaultSizes: this.opts.defaultSizes,
       excludeAssets: this.opts.excludeAssets,
@@ -296,23 +300,25 @@ class BundleAnalyzerPlugin {
    * @returns {string | null} bundle directory
    */
   getBundleDirFromCompiler(compiler) {
-    const outputFileSystemConstructor =
-      /** @type {OutputFileSystem} */
-      (compiler.outputFileSystem).constructor;
+    const { outputFileSystem } =
+      /** @type {{ outputFileSystem?: OutputFileSystem | null }} */ (compiler);
 
-    if (typeof outputFileSystemConstructor === "undefined") {
+    if (!outputFileSystem) {
       return compiler.outputPath;
     }
-    switch (outputFileSystemConstructor.name) {
-      case "MemoryFileSystem":
-        return null;
-      // Detect AsyncMFS used by Nuxt 2.5 that replaces webpack's MFS during development
-      // Related: #274
-      case "AsyncMFS":
-        return null;
-      default:
-        return compiler.outputPath;
+
+    // Async-only output filesystems (e.g. AsyncMFS used by Nuxt 2.5) cannot be read synchronously
+    if (
+      typeof (
+        /** @type {{ readFileSync?: unknown }} */ (outputFileSystem)
+          .readFileSync
+      ) !== "function" &&
+      typeof outputFileSystem.readFile === "function"
+    ) {
+      return null;
     }
+
+    return compiler.outputPath;
   }
 }
 
