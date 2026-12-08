@@ -32,6 +32,7 @@ describe("Webpack Dev Server", () => {
       ["--config", WEBPACK_CONFIG_PATH, "--port", "0"],
       {
         cwd: ROOT,
+        env: { ...process.env, NO_COLOR: "1" },
       },
     );
 

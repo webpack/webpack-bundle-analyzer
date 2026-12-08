@@ -12,7 +12,12 @@ const {
 } = require("./helpers");
 
 function getChartDataFromJSONReport(reportFilename = "report.json") {
-  return require(path.resolve(__dirname, `output/${reportFilename}`));
+  return JSON.parse(
+    fs.readFileSync(
+      path.resolve(__dirname, `output/${reportFilename}`),
+      "utf8",
+    ),
+  );
 }
 
 describe("Plugin options", () => {
@@ -380,13 +385,16 @@ describe("Plugin", () => {
       expect(warnSpy).not.toHaveBeenCalled();
 
       const chartData = getChartDataFromJSONReport();
-      expect(chartData[0]).toMatchObject({
+      const bundleChartData = chartData.find(
+        (asset) => asset.label === "bundle.js",
+      );
+      expect(bundleChartData).toMatchObject({
         label: "bundle.js",
         parsedSize: expect.any(Number),
         gzipSize: expect.any(Number),
       });
-      expect(chartData[0].parsedSize).toBeGreaterThan(0);
-      expect(chartData[0].gzipSize).toBeGreaterThan(0);
+      expect(bundleChartData.parsedSize).toBeGreaterThan(0);
+      expect(bundleChartData.gzipSize).toBeGreaterThan(0);
     });
   });
 
