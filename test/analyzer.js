@@ -281,6 +281,28 @@ describe("Analyzer", () => {
     }
   });
 
+  it("should list found modules for a search that also matches an empty string", async () => {
+    generateReportFrom("with-worker-loader-dynamic-import/stats.json");
+    const page = await browser.newPage();
+    try {
+      await page.goto(
+        url.pathToFileURL(path.resolve(__dirname, "./output/report.html")),
+      );
+
+      await page.type('input[placeholder="Enter regexp"]', ".*");
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll('[class*="foundModulesChunkName"]').length >
+          0,
+      );
+      const found = await page.$$('[class*="foundModulesChunkName"]');
+      expect(found.length).toBeGreaterThan(0);
+    } finally {
+      await page.close();
+    }
+  });
+
   it("should support stats files with modules inside `chunks` array", async () => {
     generateReportFrom("with-modules-in-chunks/stats.json");
     const chartData = await getChartData();
