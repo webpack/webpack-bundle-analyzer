@@ -64,14 +64,13 @@ export default class ModuleItem extends PureComponent {
       const regexp =
         term instanceof RegExp
           ? new RegExp(term.source, "igu")
-          : new RegExp(`(?:${escapeRegExp(term)})+`, "iu");
-      let match;
+          : new RegExp(`(?:${escapeRegExp(term)})+`, "igu");
       let lastMatch;
 
-      do {
-        lastMatch = match;
-        match = regexp.exec(title);
-      } while (match);
+      // `matchAll` steps over empty matches, `exec` in a loop would not
+      for (const match of title.matchAll(regexp)) {
+        if (match[0]) lastMatch = match;
+      }
 
       if (lastMatch) {
         html = `${escape(
