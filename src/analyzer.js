@@ -12,6 +12,7 @@ const { createAssetsFilter } = require("./utils");
 const FILENAME_QUERY_REGEXP = /\?.*$/u;
 const FILENAME_EXTENSIONS = /\.(js|mjs|cjs|bundle)$/iu;
 
+/** @typedef {import("webpack").OutputFileSystem} OutputFileSystem */
 /** @typedef {import("webpack").StatsCompilation} StatsCompilation */
 /** @typedef {import("webpack").StatsModule} StatsModule */
 /** @typedef {import("webpack").StatsAsset} StatsAsset */
@@ -207,6 +208,7 @@ function isEntryModule(statsModule) {
  * @property {Logger | WebpackLogger} logger logger
  * @property {CompressionAlgorithm} compressionAlgorithm compression algorithm
  * @property {ExcludeAssets} excludeAssets exclude assets
+ * @property {OutputFileSystem | null=} outputFileSystem output file system
  */
 
 /** @typedef {import("./tree/Module").ModuleChartData} ModuleChartData */
@@ -243,6 +245,7 @@ function getViewerData(bundleStats, bundleDir, opts) {
     logger = new Logger(),
     compressionAlgorithm = "gzip",
     excludeAssets = null,
+    outputFileSystem = null,
   } = opts || {};
 
   if (!bundleStats) return [];
@@ -343,7 +346,10 @@ function getViewerData(bundleStats, bundleDir, opts) {
     parsedModulesByAsset = {};
 
     for (const statAsset of bundleStats.assets) {
-      const assetFile = path.join(bundleDir, statAsset.name);
+      const assetFile =
+        outputFileSystem && typeof outputFileSystem.join === "function"
+          ? outputFileSystem.join(bundleDir, statAsset.name)
+          : path.join(bundleDir, statAsset.name);
       const expectedModuleIds = statAsset.isChild
         ? []
         : /** @type {StatsModule[]} */ (rootAssetModules.get(statAsset)).reduce(
@@ -365,6 +371,7 @@ function getViewerData(bundleStats, bundleDir, opts) {
         bundleInfo = parseBundle(assetFile, {
           sourceType: statAsset.info?.javascriptModule ? "module" : "script",
           expectedModuleIds,
+          outputFileSystem,
         });
       } catch (err) {
         const msg =

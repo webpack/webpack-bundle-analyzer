@@ -12,7 +12,12 @@ const {
 } = require("./helpers");
 
 function getChartDataFromJSONReport(reportFilename = "report.json") {
-  return require(path.resolve(__dirname, `output/${reportFilename}`));
+  return JSON.parse(
+    fs.readFileSync(
+      path.resolve(__dirname, `output/${reportFilename}`),
+      "utf8",
+    ),
+  );
 }
 
 describe("Plugin options", () => {
@@ -197,6 +202,7 @@ describe("Plugin", () => {
         expect(updateChartDataSpy).toHaveBeenCalledWith(
           expect.any(Object),
           path.resolve(__dirname, "./output/second"),
+          expect.anything(),
         );
       } finally {
         if (plugin.server) {
@@ -268,6 +274,174 @@ describe("Plugin", () => {
           }),
         ]),
       );
+    });
+
+    it("should parse bundles from an in-memory compiler.outputFileSystem", async () => {
+      const files = new Map();
+      const memoryFs = {
+        join: path.join,
+        mkdirp(_dir, callback) {
+          callback(null);
+        },
+        mkdir(_dir, optionsOrCallback, callback) {
+          const cb =
+            typeof optionsOrCallback === "function"
+              ? optionsOrCallback
+              : callback;
+          cb(null);
+        },
+        rmdir(_dir, callback) {
+          callback(null);
+        },
+        unlink(filePath, callback) {
+          files.delete(filePath);
+          callback(null);
+        },
+        stat(filePath, callback) {
+          if (!files.has(filePath)) {
+            callback(
+              Object.assign(new Error(`ENOENT: ${filePath}`), {
+                code: "ENOENT",
+              }),
+            );
+            return;
+          }
+          const data = files.get(filePath);
+          callback(null, {
+            isFile: () => true,
+            isDirectory: () => false,
+            size: data.length,
+          });
+        },
+        writeFile(filePath, data, callback) {
+          files.set(
+            filePath,
+            Buffer.isBuffer(data) ? data : Buffer.from(data, "utf8"),
+          );
+          callback(null);
+        },
+        readFile(filePath, optionsOrCallback, callback) {
+          const cb =
+            typeof optionsOrCallback === "function"
+              ? optionsOrCallback
+              : callback;
+          if (!files.has(filePath)) {
+            cb(
+              Object.assign(new Error(`ENOENT: ${filePath}`), {
+                code: "ENOENT",
+              }),
+            );
+            return;
+          }
+          const data = files.get(filePath);
+          const encoding =
+            typeof optionsOrCallback === "string"
+              ? optionsOrCallback
+              : optionsOrCallback?.encoding;
+          cb(null, encoding ? data.toString(encoding) : data);
+        },
+        readFileSync(filePath, encoding) {
+          if (!files.has(filePath)) {
+            throw Object.assign(new Error(`ENOENT: ${filePath}`), {
+              code: "ENOENT",
+            });
+          }
+          const data = files.get(filePath);
+          return encoding ? data.toString(encoding) : data;
+        },
+      };
+
+      const config = makeWebpackConfig({
+        analyzerOpts: {
+          analyzerMode: "json",
+        },
+      });
+      const [analyzerPlugin] = config.plugins;
+      const warnSpy = jest.fn();
+      const originalApply = analyzerPlugin.apply.bind(analyzerPlugin);
+      analyzerPlugin.apply = (compiler) => {
+        originalApply(compiler);
+        analyzerPlugin.logger = {
+          debug: jest.fn(),
+          info: jest.fn(),
+          warn: warnSpy,
+          error: jest.fn(),
+        };
+      };
+      config.plugins = [
+        {
+          apply(compiler) {
+            compiler.outputFileSystem = memoryFs;
+          },
+        },
+        analyzerPlugin,
+      ];
+
+      await webpackCompile(config);
+
+      expect(fs.existsSync(path.resolve(__dirname, "./output/bundle.js"))).toBe(
+        false,
+      );
+      expect(warnSpy).not.toHaveBeenCalled();
+
+      const chartData = getChartDataFromJSONReport();
+      const bundleChartData = chartData.find(
+        (asset) => asset.label === "bundle.js",
+      );
+      expect(bundleChartData).toMatchObject({
+        label: "bundle.js",
+        parsedSize: expect.any(Number),
+        gzipSize: expect.any(Number),
+      });
+      expect(bundleChartData.parsedSize).toBeGreaterThan(0);
+      expect(bundleChartData.gzipSize).toBeGreaterThan(0);
+    });
+  });
+
+  describe("getBundleDirFromCompiler", () => {
+    it("should return null for async-only outputFileSystem without readFileSync", () => {
+      const plugin = new BundleAnalyzerPlugin();
+      const outputPath = "/virtual/dist";
+
+      expect(
+        plugin.getBundleDirFromCompiler({
+          outputPath,
+          outputFileSystem: {
+            readFile: jest.fn(),
+          },
+        }),
+      ).toBeNull();
+    });
+
+    it("should return outputPath when outputFileSystem supports readFileSync or is disk-only", () => {
+      const plugin = new BundleAnalyzerPlugin();
+      const outputPath = "/virtual/dist";
+
+      expect(
+        plugin.getBundleDirFromCompiler({
+          outputPath,
+          outputFileSystem: {
+            readFile: jest.fn(),
+            readFileSync: jest.fn(),
+          },
+        }),
+      ).toBe(outputPath);
+
+      expect(
+        plugin.getBundleDirFromCompiler({
+          outputPath,
+          outputFileSystem: {
+            writeFile: jest.fn(),
+          },
+        }),
+      ).toBe(outputPath);
+
+      expect(
+        plugin.getBundleDirFromCompiler({
+          outputPath,
+          outputFileSystem: null,
+        }),
+      ).toBe(outputPath);
     });
   });
 

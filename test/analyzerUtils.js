@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
+const Logger = require("../src/Logger");
 const { getViewerData } = require("../src/analyzer");
 const { getCompressedSize } = require("../src/sizeUtils");
 
@@ -849,5 +850,55 @@ describe("getViewerData", () => {
     const chartData = getViewerData(stats);
     expect(chartData).toHaveLength(1);
     expect(chartData[0].statSize).toBe(2_000_000);
+  });
+
+  it("reads bundle assets from outputFileSystem when files only exist in memory", () => {
+    const bundleName = "validWebpack5ModernBundle";
+    const bundleSource = fs.readFileSync(
+      path.join(BUNDLES_DIR, `${bundleName}.js`),
+      "utf8",
+    );
+    const files = new Map([["/virtual-dist/bundle.js", bundleSource]]);
+    const memoryFs = {
+      join: path.posix.join,
+      readFileSync(filePath) {
+        if (!files.has(filePath)) {
+          throw Object.assign(new Error(`ENOENT: ${filePath}`), {
+            code: "ENOENT",
+          });
+        }
+        return files.get(filePath);
+      },
+    };
+    const logger = new Logger("silent");
+    const warn = jest.spyOn(logger, "warn");
+    const stats = {
+      assets: [{ name: "bundle.js", chunks: [0], size: 100 }],
+      chunks: [
+        {
+          id: 0,
+          modules: [
+            {
+              id: 631,
+              identifier: "./src/index.js",
+              name: "./src/index.js",
+              size: 100,
+              chunks: [0],
+            },
+          ],
+        },
+      ],
+    };
+
+    const chartData = getViewerData(stats, "/virtual-dist", {
+      logger,
+      outputFileSystem: memoryFs,
+    });
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(chartData).toHaveLength(1);
+    expect(chartData[0].parsedSize).toBe(Buffer.byteLength(bundleSource));
+    expect(chartData[0].gzipSize).toBeGreaterThan(0);
+    expect(chartData[0].groups[0].groups[0].parsedSize).toBeGreaterThan(0);
   });
 });

@@ -13,6 +13,7 @@ const { open } = require("./utils");
 
 /** @typedef {import("http").Server} Server */
 /** @typedef {import("ws").WebSocketServer} WebSocketServer */
+/** @typedef {import("webpack").OutputFileSystem} OutputFileSystem */
 /** @typedef {import("webpack").StatsCompilation} StatsCompilation */
 /** @typedef {import("./BundleAnalyzerPlugin").Sizes} Sizes */
 /** @typedef {import("./BundleAnalyzerPlugin").CompressionAlgorithm} CompressionAlgorithm */
@@ -108,6 +109,7 @@ function getChartData(analyzerOpts, bundleStats, bundleDir) {
  * @property {string} host host
  * @property {boolean} openBrowser true when need to open browser, otherwise false
  * @property {string | null} bundleDir bundle dir
+ * @property {OutputFileSystem | null=} outputFileSystem output file system
  * @property {Logger | WebpackLogger} logger logger
  * @property {Sizes} defaultSizes default sizes
  * @property {CompressionAlgorithm} compressionAlgorithm compression algorithm
@@ -116,7 +118,7 @@ function getChartData(analyzerOpts, bundleStats, bundleDir) {
  * @property {AnalyzerUrl} analyzerUrl analyzer url
  */
 
-/** @typedef {{ ws: WebSocketServer, http: Server, updateChartData: (bundleStats: StatsCompilation, bundleDir?: string | null) => void }} ViewerServerObj */
+/** @typedef {{ ws: WebSocketServer, http: Server, updateChartData: (bundleStats: StatsCompilation, bundleDir?: string | null, outputFileSystem?: OutputFileSystem | null) => void }} ViewerServerObj */
 
 /**
  * @param {StatsCompilation} bundleStats bundle stats
@@ -129,6 +131,7 @@ async function startServer(bundleStats, opts) {
     host = "127.0.0.1",
     openBrowser = true,
     bundleDir = null,
+    outputFileSystem = null,
     logger = new Logger(),
     defaultSizes = "parsed",
     compressionAlgorithm,
@@ -137,7 +140,12 @@ async function startServer(bundleStats, opts) {
     analyzerUrl,
   } = opts || {};
 
-  const analyzerOpts = { logger, excludeAssets, compressionAlgorithm };
+  const analyzerOpts = {
+    logger,
+    excludeAssets,
+    compressionAlgorithm,
+    outputFileSystem,
+  };
 
   let chartData = getChartData(analyzerOpts, bundleStats, bundleDir);
 
@@ -209,10 +217,15 @@ async function startServer(bundleStats, opts) {
   /**
    * @param {StatsCompilation} bundleStats bundle stats
    * @param {string | null=} updatedBundleDir bundle directory
+   * @param {OutputFileSystem | null=} updatedOutputFileSystem output file system
    */
-  function updateChartData(bundleStats, updatedBundleDir = bundleDir) {
+  function updateChartData(
+    bundleStats,
+    updatedBundleDir = bundleDir,
+    updatedOutputFileSystem = outputFileSystem,
+  ) {
     const newChartData = getChartData(
-      analyzerOpts,
+      { ...analyzerOpts, outputFileSystem: updatedOutputFileSystem },
       bundleStats,
       updatedBundleDir,
     );
@@ -246,6 +259,7 @@ async function startServer(bundleStats, opts) {
  * @property {string} reportFilename report filename
  * @property {ReportTitle} reportTitle report title
  * @property {string | null} bundleDir bundle dir
+ * @property {OutputFileSystem | null=} outputFileSystem output file system
  * @property {Logger | WebpackLogger} logger logger
  * @property {Sizes} defaultSizes default sizes
  * @property {CompressionAlgorithm} compressionAlgorithm compression algorithm
@@ -263,6 +277,7 @@ async function generateReport(bundleStats, opts) {
     reportFilename,
     reportTitle,
     bundleDir = null,
+    outputFileSystem = null,
     logger = new Logger(),
     defaultSizes = "parsed",
     compressionAlgorithm,
@@ -270,7 +285,7 @@ async function generateReport(bundleStats, opts) {
   } = opts || {};
 
   const chartData = getChartData(
-    { logger, excludeAssets, compressionAlgorithm },
+    { logger, excludeAssets, compressionAlgorithm, outputFileSystem },
     bundleStats,
     bundleDir,
   );
@@ -308,6 +323,7 @@ async function generateReport(bundleStats, opts) {
  * @typedef {object} GenerateJSONReportOptions
  * @property {string} reportFilename report filename
  * @property {string | null} bundleDir bundle dir
+ * @property {OutputFileSystem | null=} outputFileSystem output file system
  * @property {Logger | WebpackLogger} logger logger
  * @property {ExcludeAssets} excludeAssets exclude assets
  * @property {CompressionAlgorithm} compressionAlgorithm compression algorithm
@@ -322,13 +338,14 @@ async function generateJSONReport(bundleStats, opts) {
   const {
     reportFilename,
     bundleDir = null,
+    outputFileSystem = null,
     logger = new Logger(),
     excludeAssets = null,
     compressionAlgorithm,
   } = opts || {};
 
   const chartData = getChartData(
-    { logger, excludeAssets, compressionAlgorithm },
+    { logger, excludeAssets, compressionAlgorithm, outputFileSystem },
     bundleStats,
     bundleDir,
   );

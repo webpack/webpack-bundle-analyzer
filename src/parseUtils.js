@@ -3,6 +3,7 @@
 /** @typedef {import("acorn").ExpressionStatement} ExpressionStatement */
 /** @typedef {import("acorn").Expression} Expression */
 /** @typedef {import("acorn").SpreadElement} SpreadElement */
+/** @typedef {import("webpack").OutputFileSystem} OutputFileSystem */
 
 const fs = require("node:fs");
 const acorn = require("acorn");
@@ -467,13 +468,27 @@ function isAsyncWebWorkerChunkExpression(node) {
 
 /**
  * @param {string} bundlePath bundle path
- * @param {{ sourceType?: "script" | "module", expectedModuleIds?: (string | number)[] }} opts options
+ * @param {{ sourceType?: "script" | "module", expectedModuleIds?: (string | number)[], outputFileSystem?: OutputFileSystem | null }} opts options
  * @returns {{ modules: Modules, src: string, runtimeSrc: string }} parsed result
  */
 module.exports.parseBundle = function parseBundle(bundlePath, opts) {
-  const { sourceType = "script", expectedModuleIds } = opts || {};
+  const {
+    sourceType = "script",
+    expectedModuleIds,
+    outputFileSystem,
+  } = opts || {};
 
-  const content = fs.readFileSync(bundlePath, "utf8");
+  const rawContent =
+    outputFileSystem &&
+    "readFileSync" in outputFileSystem &&
+    typeof outputFileSystem.readFileSync === "function"
+      ? /** @type {{ readFileSync: typeof fs.readFileSync }} */ (
+          outputFileSystem
+        ).readFileSync(bundlePath, "utf8")
+      : fs.readFileSync(bundlePath, "utf8");
+  const content = Buffer.isBuffer(rawContent)
+    ? rawContent.toString("utf8")
+    : rawContent;
   const ast = acorn.parse(content, {
     sourceType,
     ecmaVersion: "latest",

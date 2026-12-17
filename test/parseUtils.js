@@ -72,4 +72,59 @@ describe("parseBundle", () => {
     expect(bundle.src).toBe(fs.readFileSync(bundleFile, "utf8"));
     expect(bundle.modules).toEqual({});
   });
+
+  it("should read bundle from a custom outputFileSystem", () => {
+    const bundleName = "validWebpack5ModernBundle";
+    const diskBundleFile = `${BUNDLES_DIR}/${bundleName}.js`;
+    const expectedModules = JSON.parse(
+      fs.readFileSync(`${BUNDLES_DIR}/${bundleName}.modules.json`, "utf8"),
+    );
+    const bundleSource = fs.readFileSync(diskBundleFile, "utf8");
+    const files = new Map([["/virtual/bundle.js", bundleSource]]);
+
+    const memoryFs = {
+      readFileSync(filePath) {
+        if (!files.has(filePath)) {
+          throw Object.assign(new Error(`ENOENT: ${filePath}`), {
+            code: "ENOENT",
+          });
+        }
+        return files.get(filePath);
+      },
+    };
+
+    const bundle = parseBundle("/virtual/bundle.js", {
+      outputFileSystem: memoryFs,
+    });
+
+    expect(bundle.src).toBe(bundleSource);
+    expect(bundle.modules).toEqual(expectedModules.modules);
+    expect(() =>
+      parseBundle("/virtual/missing.js", { outputFileSystem: memoryFs }),
+    ).toThrow(/ENOENT/u);
+  });
+
+  it("should decode Buffer content returned by a custom outputFileSystem", () => {
+    const bundleName = "validWebpack5ModernBundle";
+    const diskBundleFile = `${BUNDLES_DIR}/${bundleName}.js`;
+    const bundleSource = fs.readFileSync(diskBundleFile, "utf8");
+    const expectedModules = JSON.parse(
+      fs.readFileSync(`${BUNDLES_DIR}/${bundleName}.modules.json`, "utf8"),
+    );
+
+    const customFs = {
+      readFileSync: jest.fn(() => Buffer.from(bundleSource, "utf8")),
+    };
+
+    const bundle = parseBundle("/virtual/bundle.js", {
+      outputFileSystem: customFs,
+    });
+
+    expect(customFs.readFileSync).toHaveBeenCalledWith(
+      "/virtual/bundle.js",
+      "utf8",
+    );
+    expect(bundle.src).toBe(bundleSource);
+    expect(bundle.modules).toEqual(expectedModules.modules);
+  });
 });
