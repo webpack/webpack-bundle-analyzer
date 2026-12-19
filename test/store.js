@@ -36,6 +36,28 @@ function createStore() {
 }
 
 describe("Store", () => {
+  describe("dark mode", () => {
+    afterEach(() => {
+      delete globalThis.localStorage;
+    });
+
+    it("should restore the dark mode choice saved by the toggle", () => {
+      const items = new Map();
+      globalThis.localStorage = {
+        getItem: (key) => items.get(key) ?? null,
+        setItem: (key, value) => items.set(key, String(value)),
+        removeItem: (key) => items.delete(key),
+      };
+
+      const store = new Store();
+      store.updateTheme = () => {};
+      store.toggleDarkMode();
+
+      expect(store.darkMode).toBe(true);
+      expect(new Store().darkMode).toBe(true);
+    });
+  });
+
   it.each([
     ["lodash", 30],
     ["find", 10],

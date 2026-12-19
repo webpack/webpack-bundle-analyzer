@@ -33,7 +33,7 @@ export class Store {
 
     try {
       const saved = localStorage.getItem("darkMode");
-      if (saved !== null) return saved === "true";
+      if (saved !== null) return saved === true;
     } catch {
       // Some browsers might not have localStorage available and we can fail silently
     }
