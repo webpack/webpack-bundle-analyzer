@@ -443,11 +443,11 @@ function getStaticPath(node) {
   if (object === null) return null;
   // `x.name`
   if (!node.computed && property.type === "Identifier") {
-    return `${object}.${property.name}`;
+    return `${object}[${JSON.stringify(property.name)}]`;
   }
   // `x["name"]`
   if (node.computed && property.type === "Literal") {
-    return `${object}.${property.value}`;
+    return `${object}[${JSON.stringify(String(property.value))}]`;
   }
 
   return null;
@@ -465,9 +465,10 @@ function isArrayGuardReceiver(node) {
 
   if (
     test.type !== "CallExpression" ||
-    getStaticPath(test.callee) !== "Array.isArray" ||
+    getStaticPath(test.callee) !== 'Array["isArray"]' ||
     test.arguments.length !== 1 ||
     alternate.type !== "AssignmentExpression" ||
+    alternate.operator !== "=" ||
     alternate.right.type !== "ArrayExpression" ||
     alternate.right.elements.length !== 0
   ) {

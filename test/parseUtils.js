@@ -66,6 +66,12 @@ describe("parseBundle", () => {
     ).toEqual({});
   });
 
+  it("should ignore array guards that webpack would not generate", () => {
+    const bundleFile = `${BUNDLES_DIR}/webpack5InvalidArrayGuards.js`;
+
+    expect(parseBundle(bundleFile).modules).toEqual({});
+  });
+
   it("should parse invalid bundle and return it's content and empty modules hash", () => {
     const bundleFile = `${BUNDLES_DIR}/invalidBundle.js`;
     const bundle = parseBundle(bundleFile);
