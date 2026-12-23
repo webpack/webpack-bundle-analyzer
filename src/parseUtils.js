@@ -428,18 +428,58 @@ function getBundleRuntime(content, modulesLocations) {
 }
 
 /**
- * @param {import("acorn").MemberExpression} a first chunk array expression
- * @param {import("acorn").MemberExpression} b second chunk array expression
- * @returns {boolean} true when both expressions reference the same chunk array
+ * Turns `self["a"]`, `self.a`, `this.a` etc. into a comparable string.
+ * @param {import("acorn").AnyNode} node expression
+ * @returns {string | null} path, or null when it is not a static reference
  */
-function isSameChunkArray(a, b) {
+function getStaticPath(node) {
+  if (node.type === "Identifier") return node.name;
+  if (node.type === "ThisExpression") return "this";
+  if (node.type !== "MemberExpression") return null;
+
+  const object = getStaticPath(node.object);
+  const { property } = node;
+
+  if (object === null) return null;
+  // `x.name`
+  if (!node.computed && property.type === "Identifier") {
+    return `${object}.${property.name}`;
+  }
+  // `x["name"]`
+  if (node.computed && property.type === "Literal") {
+    return `${object}.${property.value}`;
+  }
+
+  return null;
+}
+
+/**
+ * Webpack 5.113+: `(Array.isArray(x) ? x : (x = []))`
+ * @param {import("acorn").AnyNode} node receiver of the `.push()` call
+ * @returns {boolean} true when the receiver matches this shape
+ */
+function isArrayGuardReceiver(node) {
+  if (node.type !== "ConditionalExpression") return false;
+
+  const { test, consequent, alternate } = node;
+
+  if (
+    test.type !== "CallExpression" ||
+    getStaticPath(test.callee) !== "Array.isArray" ||
+    test.arguments.length !== 1 ||
+    alternate.type !== "AssignmentExpression" ||
+    alternate.right.type !== "ArrayExpression" ||
+    alternate.right.elements.length !== 0
+  ) {
+    return false;
+  }
+
+  const chunkArray = getStaticPath(consequent);
+
   return (
-    a.object.type === "Identifier" &&
-    b.object.type === "Identifier" &&
-    a.object.name === b.object.name &&
-    a.property.type === "Literal" &&
-    b.property.type === "Literal" &&
-    a.property.value === b.property.value
+    chunkArray !== null &&
+    getStaticPath(test.arguments[0]) === chunkArray &&
+    getStaticPath(alternate.left) === chunkArray
   );
 }
 
@@ -450,36 +490,13 @@ function isSameChunkArray(a, b) {
 function isAsyncChunkPushExpression(node) {
   const { callee, arguments: args } = node;
 
-  if (
-    callee.type !== "MemberExpression" ||
-    callee.property.type !== "Identifier" ||
-    callee.property.name !== "push"
-  ) {
-    return false;
-  }
-
-  const receiver = callee.object;
-
-  const isWebpack5Receiver =
-    receiver.type === "ConditionalExpression" &&
-    receiver.test.type === "CallExpression" &&
-    receiver.test.callee.type === "MemberExpression" &&
-    receiver.test.callee.object.type === "Identifier" &&
-    receiver.test.callee.object.name === "Array" &&
-    receiver.test.callee.property.type === "Identifier" &&
-    receiver.test.callee.property.name === "isArray" &&
-    receiver.test.arguments.length === 1 &&
-    receiver.test.arguments[0].type === "MemberExpression" &&
-    receiver.consequent.type === "MemberExpression" &&
-    receiver.alternate.type === "AssignmentExpression" &&
-    receiver.alternate.left.type === "MemberExpression" &&
-    receiver.alternate.right.type === "ArrayExpression" &&
-    receiver.alternate.right.elements.length === 0 &&
-    isSameChunkArray(receiver.test.arguments[0], receiver.consequent) &&
-    isSameChunkArray(receiver.consequent, receiver.alternate.left);
-
   return (
-    (receiver.type === "AssignmentExpression" || isWebpack5Receiver) &&
+    callee.type === "MemberExpression" &&
+    callee.property.type === "Identifier" &&
+    callee.property.name === "push" &&
+    // older Webpack: `(x = x || []).push()`
+    (callee.object.type === "AssignmentExpression" ||
+      isArrayGuardReceiver(callee.object)) &&
     args.length === 1 &&
     args[0].type === "ArrayExpression" &&
     mayBeAsyncChunkArguments(args[0].elements) &&
