@@ -2,8 +2,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { parseBundle } = require("../src/parseUtils");
+const { forEachWebpackVersion, makeWebpackConfig } = require("./helpers");
 
 const BUNDLES_DIR = path.resolve(__dirname, "./bundles");
+const OUTPUT_DIR = path.resolve(__dirname, "./output");
 
 describe("parseBundle", () => {
   const bundles = fs
@@ -71,5 +73,67 @@ describe("parseBundle", () => {
     const bundle = parseBundle(bundleFile);
     expect(bundle.src).toBe(fs.readFileSync(bundleFile, "utf8"));
     expect(bundle.modules).toEqual({});
+  });
+
+  it("should ignore a Webpack 4 library bundled inside a module", async () => {
+    const bundleFile = `${OUTPUT_DIR}/bundle.js`;
+
+    await fs.promises.mkdir(OUTPUT_DIR, { recursive: true });
+    await fs.promises.writeFile(
+      bundleFile,
+      "var __webpack_modules__={5:(module)=>{module.exports=(function(m){return m[0]()})([function(){},function(){}])}};",
+    );
+
+    const { modules } = parseBundle(bundleFile);
+
+    await fs.promises.rm(OUTPUT_DIR, { force: true, recursive: true });
+
+    expect(modules).toEqual({});
+  });
+
+  describe("output.libraryTarget", () => {
+    const removeOutput = () =>
+      fs.promises.rm(OUTPUT_DIR, { force: true, recursive: true });
+
+    beforeEach(removeOutput);
+
+    afterEach(removeOutput);
+
+    /* eslint jest/no-standalone-expect: ["error", { additionalTestBlockFunctions: ["forEachWebpackVersion"] }] */
+    forEachWebpackVersion(["4"], ({ it, webpackCompile }) => {
+      for (const libraryTarget of [
+        "var",
+        "assign",
+        "this",
+        "window",
+        "self",
+        "global",
+        "commonjs",
+        "commonjs2",
+        "commonjs-module",
+        "amd",
+        "amd-require",
+        "umd",
+        "umd2",
+        "jsonp",
+        "system",
+      ]) {
+        it(`should find modules when it is "${libraryTarget}"`, async () => {
+          const config = makeWebpackConfig({
+            analyzerOpts: { analyzerMode: "disabled" },
+          });
+
+          config.output.library = "MyLibrary";
+          config.output.libraryTarget = libraryTarget;
+          config.optimization.runtimeChunk = false;
+
+          await webpackCompile(config);
+
+          const { modules } = parseBundle(`${OUTPUT_DIR}/bundle.js`);
+
+          expect(Object.keys(modules)).toContain("./src/index.js");
+        });
+      }
+    });
   });
 });
