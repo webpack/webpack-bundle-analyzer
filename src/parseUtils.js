@@ -428,29 +428,14 @@ function getBundleRuntime(content, modulesLocations) {
 }
 
 /**
- * Turns `self["a"]`, `self.a`, `this.a` etc. into a comparable string.
+ * Serializes an AST node to a JSON string, excluding source positions.
  * @param {import("acorn").AnyNode} node expression
- * @returns {string | null} path, or null when it is not a static reference
+ * @returns {string} the expression without source positions, for comparison
  */
-function getStaticPath(node) {
-  if (node.type === "Identifier") return node.name;
-  if (node.type === "ThisExpression") return "this";
-  if (node.type !== "MemberExpression") return null;
-
-  const object = getStaticPath(node.object);
-  const { property } = node;
-
-  if (object === null) return null;
-  // `x.name`
-  if (!node.computed && property.type === "Identifier") {
-    return `${object}[${JSON.stringify(property.name)}]`;
-  }
-  // `x["name"]`
-  if (node.computed && property.type === "Literal") {
-    return `${object}[${JSON.stringify(String(property.value))}]`;
-  }
-
-  return null;
+function serialize(node) {
+  return JSON.stringify(node, (key, value) =>
+    ["start", "end", "raw"].includes(key) ? undefined : value,
+  );
 }
 
 /**
@@ -465,7 +450,11 @@ function isArrayGuardReceiver(node) {
 
   if (
     test.type !== "CallExpression" ||
-    getStaticPath(test.callee) !== 'Array["isArray"]' ||
+    test.callee.type !== "MemberExpression" ||
+    test.callee.object.type !== "Identifier" ||
+    test.callee.object.name !== "Array" ||
+    test.callee.property.type !== "Identifier" ||
+    test.callee.property.name !== "isArray" ||
     test.arguments.length !== 1 ||
     alternate.type !== "AssignmentExpression" ||
     alternate.operator !== "=" ||
@@ -475,12 +464,12 @@ function isArrayGuardReceiver(node) {
     return false;
   }
 
-  const chunkArray = getStaticPath(consequent);
+  // all three references must be the same expression
+  const chunkArray = serialize(consequent);
 
   return (
-    chunkArray !== null &&
-    getStaticPath(test.arguments[0]) === chunkArray &&
-    getStaticPath(alternate.left) === chunkArray
+    serialize(test.arguments[0]) === chunkArray &&
+    serialize(alternate.left) === chunkArray
   );
 }
 
