@@ -492,14 +492,16 @@ module.exports.parseBundle = function parseBundle(bundlePath, opts) {
     }
   }
 
-  /** @type {{ locations: ModulesLocations | null, webpack5IIFECandidates: Webpack5IIFECandidate[] }} */
+  /** @type {{ locations: ModulesLocations | null, assignedLocations: ModulesLocations | null, webpack5IIFECandidates: Webpack5IIFECandidate[], insideFunction: boolean }} */
   const walkState = {
     locations: null,
+    assignedLocations: null,
     webpack5IIFECandidates: [],
+    insideFunction: false,
   };
 
   walk.recursive(ast, walkState, {
-    AssignmentExpression(node, state) {
+    AssignmentExpression(node, state, callback) {
       if (state.locations) return;
 
       // Modules are stored in exports.modules:
@@ -518,7 +520,27 @@ module.exports.parseBundle = function parseBundle(bundlePath, opts) {
         isModulesHash(right)
       ) {
         state.locations = getModulesLocations(right);
+        return;
       }
+
+      // Webpack v4 assigns the result of the main chunk to the library target:
+      // window.MyLibrary = (function (...) {...})(<modules>)
+      // Inside a function it would be a library bundled as a module.
+      if (!state.insideFunction) {
+        callback(right, state);
+        // It may also be a library next to the bundle, so other modules are preferred.
+        state.assignedLocations ||= state.locations;
+        state.locations = null;
+      }
+    },
+
+    Function(node, state, callback) {
+      const { insideFunction } = state;
+
+      state.insideFunction = true;
+      /** @type {NonNullable<typeof walk.base.Function>} */
+      (walk.base.Function)(node, state, callback);
+      state.insideFunction = insideFunction;
     },
 
     CallExpression(node, state, callback) {
@@ -593,7 +615,8 @@ module.exports.parseBundle = function parseBundle(bundlePath, opts) {
     selectWebpack5IIFEModulesLocations(
       walkState.webpack5IIFECandidates,
       expectedModuleIds,
-    );
+    ) ||
+    walkState.assignedLocations;
   /** @type {Modules} */
   const modules = {};
 
