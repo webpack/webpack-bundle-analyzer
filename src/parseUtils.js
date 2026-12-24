@@ -220,15 +220,22 @@ function getModulesLocations(node) {
  * @returns {CallExpression | null} IIFE call expression
  */
 function getIIFECallExpression(node) {
-  if (node.expression.type === "CallExpression") {
-    return node.expression;
+  // Webpack 5 DLL bundles (e.g. \`var lib; lib = (() => {...})();\`) assign the
+  // bootstrap IIFE to a library variable instead of calling it directly.
+  const expression =
+    node.expression.type === "AssignmentExpression"
+      ? node.expression.right
+      : node.expression;
+
+  if (expression.type === "CallExpression") {
+    return expression;
   }
 
   if (
-    node.expression.type === "UnaryExpression" &&
-    node.expression.argument.type === "CallExpression"
+    expression.type === "UnaryExpression" &&
+    expression.argument.type === "CallExpression"
   ) {
-    return node.expression.argument;
+    return expression.argument;
   }
 
   return null;
@@ -499,7 +506,7 @@ module.exports.parseBundle = function parseBundle(bundlePath, opts) {
   };
 
   walk.recursive(ast, walkState, {
-    AssignmentExpression(node, state) {
+    AssignmentExpression(node, state, callback) {
       if (state.locations) return;
 
       // Modules are stored in exports.modules:
@@ -518,7 +525,13 @@ module.exports.parseBundle = function parseBundle(bundlePath, opts) {
         isModulesHash(right)
       ) {
         state.locations = getModulesLocations(right);
+        return;
       }
+
+      // The bootstrap IIFE can be the right-hand side of an assignment
+      // (Webpack 5 DLL bundles), so walk into the assignment operands.
+      callback(left, state);
+      callback(right, state);
     },
 
     CallExpression(node, state, callback) {

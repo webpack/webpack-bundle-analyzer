@@ -1,0 +1,8 @@
+{
+  "modules": {
+    "./b.js": "(module) => {\n\neval(\"module.exports = \\\"b\\\";\\n\\n\\n//# sourceURL=webpack://vendor/./b.js?\");\n\n/***/ }",
+    "./beta.js": "(module) => {\n\neval(\"module.exports = \\\"beta\\\";\\n\\n\\n//# sourceURL=webpack://vendor/./beta.js?\");\n\n/***/ }",
+    "./c.jsx": "(module) => {\n\neval(\"module.exports = \\\"jsx\\\";\\n\\n\\n//# sourceURL=webpack://vendor/./c.jsx?\");\n\n/***/ }",
+    "?8640": "(module, __unused_webpack_exports, __webpack_require__) => {\n\neval(\"module.exports = __webpack_require__;\\n\\n//# sourceURL=webpack://vendor/dll_beta?\");\n\n/***/ }"
+  }
+}

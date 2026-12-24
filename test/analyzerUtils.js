@@ -58,6 +58,88 @@ describe("getViewerData", () => {
     expect(chartData[0].parsedSize).toBeGreaterThan(0);
   });
 
+  it("parses modules in a Webpack 5 DLL bundle assigned to a library variable", () => {
+    const bundleName = "validWebpack5DllBundle";
+    const bundleFilename = `${bundleName}.js`;
+    const expectedModules = JSON.parse(
+      fs.readFileSync(`${BUNDLES_DIR}/${bundleName}.modules.json`),
+    ).modules;
+    const stats = {
+      assets: [
+        {
+          type: "asset",
+          name: bundleFilename,
+          size: fs.statSync(`${BUNDLES_DIR}/${bundleFilename}`).size,
+          info: {
+            javascriptModule: false,
+          },
+          chunks: [1],
+        },
+      ],
+      chunks: [
+        {
+          id: 1,
+          modules: [
+            {
+              id: 996,
+              identifier: "./b.js",
+              name: "./b.js",
+              size: 22,
+              chunks: [1],
+              depth: 1,
+            },
+            {
+              id: 97,
+              identifier: "./beta.js",
+              name: "./beta.js",
+              size: 25,
+              chunks: [1],
+              depth: 0,
+            },
+            {
+              id: 60,
+              identifier: "./c.jsx",
+              name: "./c.jsx",
+              size: 24,
+              chunks: [1],
+              depth: 1,
+            },
+            {
+              id: 15,
+              identifier: "dll beta",
+              name: "dll beta",
+              size: 0,
+              chunks: [1],
+              depth: 0,
+            },
+          ],
+        },
+      ],
+      entrypoints: {
+        beta: { name: "beta", assets: [bundleFilename] },
+      },
+    };
+
+    const chartData = getViewerData(stats, BUNDLES_DIR);
+    const modulesByPath = Object.fromEntries(
+      chartData[0].groups.map((group) => [group.path, group]),
+    );
+
+    expect(chartData[0].parsedSize).toBeGreaterThan(0);
+    expect(modulesByPath["./beta.js"]).toMatchObject({
+      parsedSize: expectedModules[97].length,
+      gzipSize: getCompressedSize("gzip", expectedModules[97]),
+    });
+    expect(modulesByPath["./b.js"]).toMatchObject({
+      parsedSize: expectedModules[996].length,
+      gzipSize: getCompressedSize("gzip", expectedModules[996]),
+    });
+    expect(modulesByPath["./c.jsx"]).toMatchObject({
+      parsedSize: expectedModules[60].length,
+      gzipSize: getCompressedSize("gzip", expectedModules[60]),
+    });
+  });
+
   it("passes asset module ids when parsing competing Webpack 5 IIFEs", () => {
     const bundleName = "webpack5UmdBundleWithDecoyIIFE";
     const bundleFilename = `${bundleName}.js`;
