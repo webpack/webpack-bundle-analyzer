@@ -47,6 +47,20 @@ describe("parseBundle", () => {
     });
   }
 
+  it("should ignore an assigned helper call before a Webpack 5 UMD bundle", () => {
+    const bundleName = "validWebpack5UmdBundleWithAssignedObjectAssignDecoy";
+    const bundleFile = `${BUNDLES_DIR}/${bundleName}.js`;
+    const expectedModules = JSON.parse(
+      fs.readFileSync(`${BUNDLES_DIR}/${bundleName}.modules.json`),
+    );
+    const expectedModuleIds = [447, 956];
+
+    expect(parseBundle(bundleFile).modules).toEqual(expectedModules.modules);
+    expect(parseBundle(bundleFile, { expectedModuleIds }).modules).toEqual(
+      expectedModules.modules,
+    );
+  });
+
   it("should preserve the top-level Webpack 5 module-map fallback", () => {
     const bundleName = "webpack5TopLevelModulesWithoutRuntime";
     const bundleFile = `${BUNDLES_DIR}/${bundleName}.js`;

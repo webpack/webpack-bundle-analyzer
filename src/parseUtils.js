@@ -216,24 +216,47 @@ function getModulesLocations(node) {
 }
 
 /**
+ * @param {Expression | SpreadElement} node node
+ * @returns {boolean} true when node calls a function expression or arrow function
+ */
+function isIIFECallExpression(node) {
+  if (node.type === "CallExpression") {
+    return (
+      node.callee.type === "FunctionExpression" ||
+      node.callee.type === "ArrowFunctionExpression"
+    );
+  }
+
+  if (node.type === "UnaryExpression") {
+    return isIIFECallExpression(node.argument);
+  }
+
+  return false;
+}
+
+/**
  * @param {ExpressionStatement} node node
  * @returns {CallExpression | null} IIFE call expression
  */
 function getIIFECallExpression(node) {
-  // Webpack 5 DLL bundles (e.g. \`var lib; lib = (() => {...})();\`) assign the
+  // Webpack 5 DLL bundles (e.g. "var lib; lib = (() => {...})();") assign the
   // bootstrap IIFE to a library variable instead of calling it directly.
   const expression =
     node.expression.type === "AssignmentExpression"
       ? node.expression.right
       : node.expression;
 
-  if (expression.type === "CallExpression") {
+  if (
+    expression.type === "CallExpression" &&
+    isIIFECallExpression(expression)
+  ) {
     return expression;
   }
 
   if (
     expression.type === "UnaryExpression" &&
-    expression.argument.type === "CallExpression"
+    expression.argument.type === "CallExpression" &&
+    isIIFECallExpression(expression.argument)
   ) {
     return expression.argument;
   }
@@ -529,9 +552,12 @@ module.exports.parseBundle = function parseBundle(bundlePath, opts) {
       }
 
       // The bootstrap IIFE can be the right-hand side of an assignment
-      // (Webpack 5 DLL bundles), so walk into the assignment operands.
-      callback(left, state);
-      callback(right, state);
+      // (Webpack 5 DLL bundles). Only walk into the right-hand side when it is
+      // an IIFE call, so ordinary assigned helper calls do not reach the legacy
+      // chunk heuristics.
+      if (isIIFECallExpression(right)) {
+        callback(right, state);
+      }
     },
 
     CallExpression(node, state, callback) {
