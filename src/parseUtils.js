@@ -492,9 +492,10 @@ module.exports.parseBundle = function parseBundle(bundlePath, opts) {
     }
   }
 
-  /** @type {{ locations: ModulesLocations | null, webpack5IIFECandidates: Webpack5IIFECandidate[], insideFunction: boolean }} */
+  /** @type {{ locations: ModulesLocations | null, assignedLocations: ModulesLocations | null, webpack5IIFECandidates: Webpack5IIFECandidate[], insideFunction: boolean }} */
   const walkState = {
     locations: null,
+    assignedLocations: null,
     webpack5IIFECandidates: [],
     insideFunction: false,
   };
@@ -525,7 +526,12 @@ module.exports.parseBundle = function parseBundle(bundlePath, opts) {
       // Webpack v4 assigns the result of the main chunk to the library target:
       // window.MyLibrary = (function (...) {...})(<modules>)
       // Inside a function it would be a library bundled as a module.
-      if (!state.insideFunction) callback(right, state);
+      if (!state.insideFunction) {
+        callback(right, state);
+        // It may also be a library next to the bundle, so other modules are preferred.
+        state.assignedLocations ||= state.locations;
+        state.locations = null;
+      }
     },
 
     Function(node, state, callback) {
@@ -609,7 +615,8 @@ module.exports.parseBundle = function parseBundle(bundlePath, opts) {
     selectWebpack5IIFEModulesLocations(
       walkState.webpack5IIFECandidates,
       expectedModuleIds,
-    );
+    ) ||
+    walkState.assignedLocations;
   /** @type {Modules} */
   const modules = {};
 

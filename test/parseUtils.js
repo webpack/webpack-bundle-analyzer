@@ -91,6 +91,38 @@ describe("parseBundle", () => {
     expect(modules).toEqual({});
   });
 
+  for (const position of ["before", "after"]) {
+    it(`should prefer Webpack 5 modules to a Webpack 4 library assigned ${position} them`, async () => {
+      const library =
+        "window.Lib=(function(m){return m[0]()})([function(){return 1}]);";
+      const webpack5Bundle = await fs.promises.readFile(
+        `${BUNDLES_DIR}/validWebpack5ModernBundle.js`,
+        "utf8",
+      );
+      const { modules: expectedModules } = JSON.parse(
+        await fs.promises.readFile(
+          `${BUNDLES_DIR}/validWebpack5ModernBundle.modules.json`,
+          "utf8",
+        ),
+      );
+      const bundleFile = `${OUTPUT_DIR}/bundle.js`;
+
+      await fs.promises.mkdir(OUTPUT_DIR, { recursive: true });
+      await fs.promises.writeFile(
+        bundleFile,
+        position === "before"
+          ? `${library}\n${webpack5Bundle}`
+          : `${webpack5Bundle}\n;${library}`,
+      );
+
+      const { modules } = parseBundle(bundleFile);
+
+      await fs.promises.rm(OUTPUT_DIR, { force: true, recursive: true });
+
+      expect(modules).toEqual(expectedModules);
+    });
+  }
+
   describe("output.libraryTarget", () => {
     const removeOutput = () =>
       fs.promises.rm(OUTPUT_DIR, { force: true, recursive: true });
