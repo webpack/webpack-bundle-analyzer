@@ -1,0 +1,8 @@
+{
+  "modules": {
+    "15": "(e,r,t)=>{e.exports=t}",
+    "60": "e=>{e.exports=\"jsx\"}",
+    "97": "e=>{e.exports=\"beta\"}",
+    "996": "e=>{e.exports=\"b\"}"
+  }
+}
