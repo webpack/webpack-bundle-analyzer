@@ -61,6 +61,20 @@ describe("parseBundle", () => {
     );
   });
 
+  it("should ignore an assigned one-argument IIFE before a Webpack 5 DLL bundle", () => {
+    const bundleName = "validWebpack5DllBundleWithAssignedOneArgIIFEDecoy";
+    const bundleFile = `${BUNDLES_DIR}/${bundleName}.js`;
+    const expectedModules = JSON.parse(
+      fs.readFileSync(`${BUNDLES_DIR}/${bundleName}.modules.json`),
+    );
+    const expectedModuleIds = [15, 60, 97, 996];
+
+    expect(parseBundle(bundleFile).modules).toEqual(expectedModules.modules);
+    expect(parseBundle(bundleFile, { expectedModuleIds }).modules).toEqual(
+      expectedModules.modules,
+    );
+  });
+
   it("should preserve the top-level Webpack 5 module-map fallback", () => {
     const bundleName = "webpack5TopLevelModulesWithoutRuntime";
     const bundleFile = `${BUNDLES_DIR}/${bundleName}.js`;

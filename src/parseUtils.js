@@ -235,6 +235,22 @@ function isIIFECallExpression(node) {
 }
 
 /**
+ * @param {Expression | SpreadElement} node node
+ * @returns {boolean} true when node calls an IIFE without arguments
+ */
+function isZeroArgumentIIFECallExpression(node) {
+  if (node.type === "UnaryExpression") {
+    return isZeroArgumentIIFECallExpression(node.argument);
+  }
+
+  return (
+    node.type === "CallExpression" &&
+    isIIFECallExpression(node) &&
+    node.arguments.length === 0
+  );
+}
+
+/**
  * @param {ExpressionStatement} node node
  * @returns {CallExpression | null} IIFE call expression
  */
@@ -553,9 +569,9 @@ module.exports.parseBundle = function parseBundle(bundlePath, opts) {
 
       // The bootstrap IIFE can be the right-hand side of an assignment
       // (Webpack 5 DLL bundles). Only walk into the right-hand side when it is
-      // an IIFE call, so ordinary assigned helper calls do not reach the legacy
-      // chunk heuristics.
-      if (isIIFECallExpression(right)) {
+      // a zero-argument IIFE call, so ordinary assigned helper calls and
+      // assigned IIFEs with arguments do not reach the legacy chunk heuristics.
+      if (isZeroArgumentIIFECallExpression(right)) {
         callback(right, state);
       }
     },

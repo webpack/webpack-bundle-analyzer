@@ -1,0 +1,2 @@
+globalThis.items = (function (value) { return value; })({});
+var beta_d4643f527fbee8d0fa76;beta_d4643f527fbee8d0fa76=(()=>{var e={996:e=>{e.exports="b"},97:e=>{e.exports="beta"},60:e=>{e.exports="jsx"},15:(e,r,t)=>{e.exports=t}},r={};return function t(o){if(r[o])return r[o].exports;var s=r[o]={exports:{}};return e[o](s,s.exports,t),s.exports}(15)})();
