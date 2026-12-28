@@ -100,6 +100,8 @@ describe("Build problems in server mode", () => {
     const getReport = async () =>
       (await fetch(`http://127.0.0.1:${port}/`)).text();
     const client = new WebSocket(`ws://127.0.0.1:${port}`);
+    // Terminating a client that is still connecting emits an error
+    client.on("error", () => {});
 
     try {
       // Without a deadline a missing event would skip the cleanup below
