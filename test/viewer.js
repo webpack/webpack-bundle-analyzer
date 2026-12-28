@@ -102,10 +102,13 @@ describe("Build problems in server mode", () => {
     const client = new WebSocket(`ws://127.0.0.1:${port}`);
 
     try {
-      await once(client, "open");
+      // Without a deadline a missing event would skip the cleanup below
+      const signal = AbortSignal.timeout(5000);
+
+      await once(client, "open", { signal });
       expect(await getReport()).toContain("First build");
 
-      const message = once(client, "message");
+      const message = once(client, "message", { signal });
       server.updateChartData({
         assets,
         warnings: [{ message: "Second build" }],
