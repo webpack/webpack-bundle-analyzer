@@ -24,6 +24,7 @@ window.addEventListener(
     store.defaultSize = `${globalThis.defaultSizes}Size`;
     store.setModules(globalThis.chartData);
     store.setEntrypoints(globalThis.entrypoints);
+    store.setBuildProblems(globalThis.buildProblems);
     store.updateTheme();
     render(<ModulesTreemap />, document.querySelector("#app"));
 
@@ -33,6 +34,7 @@ window.addEventListener(
 
         if (msg.event === "chartDataUpdated") {
           store.setModules(msg.data);
+          store.setBuildProblems(msg.buildProblems);
         }
       });
     }

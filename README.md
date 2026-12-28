@@ -190,6 +190,8 @@ When opened, the report displays all of the Webpack chunks for your project. It'
 
 The Sidebar Menu can be opened by clicking the `>` button at the top left of the report. You can select or deselect chunks to display under the "Show chunks" heading there.
 
+If the build had errors or warnings, they are listed at the top of the sidebar. When you use the CLI, they are shown only if your stats file includes them.
+
 ### Chunk Context Menu
 
 The Chunk Context Menu can be opened by right-clicking or `Ctrl`-clicking on a specific chunk in the report. It provides the following options:

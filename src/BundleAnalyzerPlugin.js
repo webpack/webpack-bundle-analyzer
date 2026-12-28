@@ -44,7 +44,7 @@ const analyzerStatsOptions = {
   chunkModulesSpace: Number.POSITIVE_INFINITY,
   depth: true,
   entrypoints: true,
-  errors: false,
+  errors: true,
   errorsCount: false,
   ids: true,
   modules: true,
@@ -53,7 +53,7 @@ const analyzerStatsOptions = {
   nestedModulesSpace: Number.POSITIVE_INFINITY,
   runtimeModules: false,
   source: false,
-  warnings: false,
+  warnings: true,
   warningsCount: false,
 };
 

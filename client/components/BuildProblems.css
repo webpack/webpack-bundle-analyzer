@@ -1,0 +1,47 @@
+.errors,
+.warnings {
+  border-left: 3px solid;
+  padding-left: 7px;
+}
+
+.errors {
+  border-color: #d32f2f;
+}
+
+.warnings {
+  border-color: #ffa500;
+}
+
+.errors + .warnings {
+  margin-top: 7px;
+}
+
+.summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.list {
+  list-style: none;
+  margin: 7px 0 0;
+  max-height: 300px;
+  overflow: auto;
+  padding: 0;
+}
+
+.item + .item {
+  border-top: 1px solid var(--border-light);
+  margin-top: 7px;
+  padding-top: 7px;
+}
+
+.source {
+  font-weight: bold;
+  margin-bottom: 3px;
+  overflow-wrap: anywhere;
+}
+
+.message {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

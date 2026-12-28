@@ -238,6 +238,60 @@ describe("Plugin", () => {
       }
     });
 
+    it("should show build errors and warnings in the report", async () => {
+      const config = makeWebpackConfig();
+
+      config.plugins.push({
+        apply(compiler) {
+          compiler.hooks.thisCompilation.tap("test", (compilation) => {
+            compilation.errors.push(new Error("Test error <b>"));
+            compilation.warnings.push(new Error("Test warning 1"));
+            compilation.warnings.push(new Error("Test warning 2"));
+          });
+        },
+      });
+
+      await expect(webpackCompile(config)).rejects.toHaveLength(1);
+
+      const page = await browser.newPage();
+      await page.goto(
+        url.pathToFileURL(path.resolve(__dirname, "./output/report.html")),
+      );
+      const problems = await page.$$eval("details", (nodes) =>
+        nodes.map((node) => ({
+          label: node.querySelector("summary").textContent,
+          messages: [...node.querySelectorAll("li")].map(
+            (item) => item.textContent,
+          ),
+        })),
+      );
+
+      expect(problems).toEqual([
+        {
+          label: "Errors (1)",
+          messages: [expect.stringContaining("Test error <b>")],
+        },
+        {
+          label: "Warnings (2)",
+          messages: [
+            expect.stringContaining("Test warning 1"),
+            expect.stringContaining("Test warning 2"),
+          ],
+        },
+      ]);
+    });
+
+    it("should not show build problems when there are none", async () => {
+      await webpackCompile(makeWebpackConfig());
+
+      const page = await browser.newPage();
+      await page.goto(
+        url.pathToFileURL(path.resolve(__dirname, "./output/report.html")),
+      );
+
+      expect(await page.$$("details")).toHaveLength(0);
+    });
+
     it("should support webpack config with `multi` module", async () => {
       const config = makeWebpackConfig();
 

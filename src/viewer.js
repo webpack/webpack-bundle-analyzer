@@ -8,6 +8,7 @@ const WebSocket = require("ws");
 
 const Logger = require("./Logger");
 const analyzer = require("./analyzer");
+const { getBuildProblems } = require("./buildProblems");
 const { renderViewer } = require("./template");
 const { open } = require("./utils");
 
@@ -151,6 +152,7 @@ async function startServer(bundleStats, opts) {
   });
 
   const entrypoints = getEntrypoints(bundleStats);
+  let buildProblems = getBuildProblems(bundleStats);
   const server = http.createServer((req, res) => {
     if (req.method === "GET" && req.url === "/") {
       const html = renderViewer({
@@ -158,6 +160,7 @@ async function startServer(bundleStats, opts) {
         title: resolveTitle(reportTitle),
         chartData: /** @type {ChartData} */ (chartData),
         entrypoints,
+        buildProblems,
         defaultSizes: resolveDefaultSizes(defaultSizes, compressionAlgorithm),
         compressionAlgorithm,
         enableWebSocket: true,
@@ -220,6 +223,7 @@ async function startServer(bundleStats, opts) {
     if (!newChartData) return;
 
     chartData = newChartData;
+    buildProblems = getBuildProblems(bundleStats);
 
     for (const client of wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
@@ -227,6 +231,7 @@ async function startServer(bundleStats, opts) {
           JSON.stringify({
             event: "chartDataUpdated",
             data: newChartData,
+            buildProblems,
           }),
         );
       }
@@ -283,6 +288,7 @@ async function generateReport(bundleStats, opts) {
     title: resolveTitle(reportTitle),
     chartData,
     entrypoints,
+    buildProblems: getBuildProblems(bundleStats),
     defaultSizes: resolveDefaultSizes(defaultSizes, compressionAlgorithm),
     compressionAlgorithm,
     enableWebSocket: false,
