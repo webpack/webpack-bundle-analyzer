@@ -142,12 +142,14 @@ class BundleAnalyzerPlugin {
 
       /** @type {(() => Promise<void>)[]} */
       const actions = [];
+      // `output.path` can contain placeholders like `[fullhash]`, webpack replaces them the same way
+      const outputPath = stats.compilation.getPath(compiler.outputPath, {});
 
       if (this.opts.generateStatsFile) {
         actions.push(() =>
           this.generateStatsFile(
             stats.toJson(this.opts.statsOptions),
-            compiler,
+            outputPath,
           ),
         );
       }
@@ -162,6 +164,7 @@ class BundleAnalyzerPlugin {
           this.startAnalyzerServer(
             stats.toJson(analyzerStatsOptions),
             compiler,
+            outputPath,
           ),
         );
       } else if (this.opts.analyzerMode === "static") {
@@ -169,11 +172,16 @@ class BundleAnalyzerPlugin {
           this.generateStaticReport(
             stats.toJson(analyzerStatsOptions),
             compiler,
+            outputPath,
           ),
         );
       } else if (this.opts.analyzerMode === "json") {
         actions.push(() =>
-          this.generateJSONReport(stats.toJson(analyzerStatsOptions), compiler),
+          this.generateJSONReport(
+            stats.toJson(analyzerStatsOptions),
+            compiler,
+            outputPath,
+          ),
         );
       }
 
@@ -202,14 +210,11 @@ class BundleAnalyzerPlugin {
 
   /**
    * @param {StatsCompilation} stats stats
-   * @param {Compiler} compiler compiler
+   * @param {string} outputPath output path without placeholders
    * @returns {Promise<void>}
    */
-  async generateStatsFile(stats, compiler) {
-    const statsFilepath = path.resolve(
-      compiler.outputPath,
-      this.opts.statsFilename,
-    );
+  async generateStatsFile(stats, outputPath) {
+    const statsFilepath = path.resolve(outputPath, this.opts.statsFilename);
     await fs.promises.mkdir(path.dirname(statsFilepath), { recursive: true });
 
     try {
@@ -228,13 +233,14 @@ class BundleAnalyzerPlugin {
   /**
    * @param {StatsCompilation} stats stats
    * @param {Compiler} compiler compiler
+   * @param {string} outputPath output path without placeholders
    * @returns {Promise<void>}
    */
-  async startAnalyzerServer(stats, compiler) {
+  async startAnalyzerServer(stats, compiler, outputPath) {
     if (this.server) {
       (await this.server).updateChartData(
         stats,
-        this.getBundleDirFromCompiler(compiler),
+        this.getBundleDirFromCompiler(compiler, outputPath),
       );
     } else {
       this.server = viewer.startServer(stats, {
@@ -243,7 +249,7 @@ class BundleAnalyzerPlugin {
         port: this.opts.analyzerPort,
         reportTitle: this.opts.reportTitle,
         compressionAlgorithm: this.opts.compressionAlgorithm,
-        bundleDir: this.getBundleDirFromCompiler(compiler),
+        bundleDir: this.getBundleDirFromCompiler(compiler, outputPath),
         logger: this.logger,
         defaultSizes: this.opts.defaultSizes,
         excludeAssets: this.opts.excludeAssets,
@@ -255,16 +261,17 @@ class BundleAnalyzerPlugin {
   /**
    * @param {StatsCompilation} stats stats
    * @param {Compiler} compiler compiler
+   * @param {string} outputPath output path without placeholders
    * @returns {Promise<void>}
    */
-  async generateJSONReport(stats, compiler) {
+  async generateJSONReport(stats, compiler, outputPath) {
     await viewer.generateJSONReport(stats, {
       reportFilename: path.resolve(
-        compiler.outputPath,
+        outputPath,
         this.opts.reportFilename || "report.json",
       ),
       compressionAlgorithm: this.opts.compressionAlgorithm,
-      bundleDir: this.getBundleDirFromCompiler(compiler),
+      bundleDir: this.getBundleDirFromCompiler(compiler, outputPath),
       logger: this.logger,
       excludeAssets: this.opts.excludeAssets,
     });
@@ -273,18 +280,19 @@ class BundleAnalyzerPlugin {
   /**
    * @param {StatsCompilation} stats stats
    * @param {Compiler} compiler compiler
+   * @param {string} outputPath output path without placeholders
    * @returns {Promise<void>}
    */
-  async generateStaticReport(stats, compiler) {
+  async generateStaticReport(stats, compiler, outputPath) {
     await viewer.generateReport(stats, {
       openBrowser: this.opts.openAnalyzer,
       reportFilename: path.resolve(
-        compiler.outputPath,
+        outputPath,
         this.opts.reportFilename || "report.html",
       ),
       reportTitle: this.opts.reportTitle,
       compressionAlgorithm: this.opts.compressionAlgorithm,
-      bundleDir: this.getBundleDirFromCompiler(compiler),
+      bundleDir: this.getBundleDirFromCompiler(compiler, outputPath),
       logger: this.logger,
       defaultSizes: this.opts.defaultSizes,
       excludeAssets: this.opts.excludeAssets,
@@ -293,15 +301,16 @@ class BundleAnalyzerPlugin {
 
   /**
    * @param {Compiler} compiler compiler
+   * @param {string} outputPath output path without placeholders
    * @returns {string | null} bundle directory
    */
-  getBundleDirFromCompiler(compiler) {
+  getBundleDirFromCompiler(compiler, outputPath) {
     const outputFileSystemConstructor =
       /** @type {OutputFileSystem} */
       (compiler.outputFileSystem).constructor;
 
     if (typeof outputFileSystemConstructor === "undefined") {
-      return compiler.outputPath;
+      return outputPath;
     }
     switch (outputFileSystemConstructor.name) {
       case "MemoryFileSystem":
@@ -311,7 +320,7 @@ class BundleAnalyzerPlugin {
       case "AsyncMFS":
         return null;
       default:
-        return compiler.outputPath;
+        return outputPath;
     }
   }
 }

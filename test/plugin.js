@@ -116,7 +116,7 @@ describe("Plugin", () => {
   });
 
   /* eslint jest/no-standalone-expect: ["error", { additionalTestBlockFunctions: ["forEachWebpackVersion"] }] */
-  forEachWebpackVersion(({ it, webpackCompile }) => {
+  forEachWebpackVersion(({ it, version, webpackCompile }) => {
     it("should allow to generate json report", async () => {
       const config = makeWebpackConfig({
         analyzerOpts: {
@@ -236,6 +236,30 @@ describe("Plugin", () => {
         expect(fs.existsSync(reportPath)).toBe(true);
         expect(JSON.parse(fs.readFileSync(reportPath, "utf8"))).not.toEqual([]);
       }
+    });
+
+    it("should support a build hash in the output path", async () => {
+      const outputRoot = path.resolve(__dirname, "./output");
+      const hash = version === "4" ? "[hash]" : "[fullhash]";
+      const config = makeWebpackConfig({
+        analyzerOpts: { analyzerMode: "json", generateStatsFile: true },
+      });
+
+      config.output.path = path.join(outputRoot, hash);
+
+      await webpackCompile(config);
+
+      // Everything has to be in the only directory that webpack has created
+      const directories = fs.readdirSync(outputRoot);
+      expect(directories).toEqual([expect.stringMatching(/^[\da-f]+$/u)]);
+
+      const [directory] = directories;
+      expect(fs.readdirSync(path.join(outputRoot, directory))).toEqual(
+        expect.arrayContaining(["bundle.js", "report.json", "stats.json"]),
+      );
+
+      const chartData = getChartDataFromJSONReport(`${directory}/report.json`);
+      expect(chartData[0].parsedSize).toBeGreaterThan(0);
     });
 
     it("should support webpack config with `multi` module", async () => {
