@@ -17,6 +17,8 @@ export class Store {
 
   selectedChunks;
 
+  buildProblems = { errors: [], warnings: [] };
+
   searchQuery = "";
 
   defaultSize;
@@ -45,6 +47,7 @@ export class Store {
     makeObservable(this, {
       allChunks: observable.ref,
       selectedChunks: observable.shallow,
+      buildProblems: observable.ref,
       searchQuery: observable,
       defaultSize: observable,
       selectedSize: observable,
@@ -53,10 +56,12 @@ export class Store {
 
       toggleDarkMode: action,
       setModules: action,
+      setBuildProblems: action,
       setSelectedChunks: action,
       setSelectedSize: action,
       setSearchQuery: action,
 
+      hasBuildProblems: computed,
       hasParsedSizes: computed,
       activeSize: computed,
       visibleChunks: computed,
@@ -83,6 +88,16 @@ export class Store {
 
   setEntrypoints(entrypoints) {
     this.entrypoints = entrypoints;
+  }
+
+  setBuildProblems(buildProblems) {
+    this.buildProblems = buildProblems;
+  }
+
+  get hasBuildProblems() {
+    const { errors, warnings } = this.buildProblems;
+
+    return errors.length > 0 || warnings.length > 0;
   }
 
   get hasParsedSizes() {

@@ -1,5 +1,8 @@
 const crypto = require("node:crypto");
+const { once } = require("node:events");
 const net = require("node:net");
+
+const WebSocket = require("ws");
 
 const Logger = require("../src/Logger");
 const { getEntrypoints, startServer } = require("../src/viewer");
@@ -76,6 +79,63 @@ describe("WebSocket server", () => {
         });
       })
       .catch(done);
+  });
+});
+
+describe("Build problems in server mode", () => {
+  it("should be updated after a rebuild", async () => {
+    const assets = [{ name: "bundle.js", chunks: [0] }];
+    const server = await startServer(
+      { assets, errors: [{ message: "First build" }] },
+      {
+        openBrowser: false,
+        logger: new Logger("silent"),
+        port: 0,
+        analyzerUrl: () => "",
+        reportTitle: "Report",
+        compressionAlgorithm: "gzip",
+      },
+    );
+    const { port } = server.http.address();
+    const getReport = async () =>
+      (await fetch(`http://127.0.0.1:${port}/`)).text();
+    const client = new WebSocket(`ws://127.0.0.1:${port}`);
+    // Terminating a client that is still connecting emits an error
+    client.on("error", () => {});
+
+    try {
+      // Without a deadline a missing event would skip the cleanup below
+      const signal = AbortSignal.timeout(5000);
+
+      await once(client, "open", { signal });
+      expect(await getReport()).toContain("First build");
+
+      const message = once(client, "message", { signal });
+      server.updateChartData({
+        assets,
+        warnings: [{ message: "Second build" }],
+      });
+
+      const [data] = await message;
+      expect(JSON.parse(data)).toMatchObject({
+        event: "chartDataUpdated",
+        buildProblems: {
+          errors: [],
+          warnings: [{ message: "Second build" }],
+        },
+      });
+
+      const report = await getReport();
+      expect(report).toContain("Second build");
+      expect(report).not.toContain("First build");
+    } finally {
+      client.terminate();
+      server.ws.close();
+      server.http.closeAllConnections();
+      await new Promise((resolve) => {
+        server.http.close(resolve);
+      });
+    }
   });
 });
 

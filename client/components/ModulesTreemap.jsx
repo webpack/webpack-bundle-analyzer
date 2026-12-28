@@ -6,6 +6,7 @@ import { Component } from "preact";
 import localStorage from "../localStorage.js";
 import { store } from "../store.js";
 import { isChunkParsed } from "../utils.js";
+import BuildProblems from "./BuildProblems.jsx";
 import Checkbox from "./Checkbox.jsx";
 import CheckboxList from "./CheckboxList.jsx";
 import ContextMenu from "./ContextMenu.jsx";
@@ -97,6 +98,14 @@ class ModulesTreemap extends Component {
           onPinStateChange={this.handleSidebarPinStateChange}
           onResize={this.handleSidebarResize}
         >
+          {store.hasBuildProblems && (
+            <div className={styles.sidebarGroup}>
+              <BuildProblems
+                errors={store.buildProblems.errors}
+                warnings={store.buildProblems.warnings}
+              />
+            </div>
+          )}
           <div className={styles.sidebarGroup}>
             <Switcher
               label="Treemap sizes"

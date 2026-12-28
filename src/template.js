@@ -11,6 +11,7 @@ const assetsRoot = path.join(projectRoot, "public");
 /** @typedef {import("./BundleAnalyzerPlugin").Sizes} Sizes */
 /** @typedef {import("./BundleAnalyzerPlugin").CompressionAlgorithm} CompressionAlgorithm */
 /** @typedef {import("./analyzer").ChartData} ChartData */
+/** @typedef {import("./buildProblems").BuildProblems} BuildProblems */
 /** @typedef {import("./viewer").Entrypoints} Entrypoints */
 
 /**
@@ -68,6 +69,7 @@ function getScript(filename, mode) {
  * @property {boolean} enableWebSocket true when need to enable, otherwise false
  * @property {ChartData} chartData chart data
  * @property {Entrypoints} entrypoints entrypoints
+ * @property {BuildProblems} buildProblems errors and warnings of the build
  * @property {Sizes} defaultSizes default sizes
  * @property {CompressionAlgorithm} compressionAlgorithm compression algorithm
  * @property {Mode} mode mode
@@ -82,6 +84,7 @@ function renderViewer({
   enableWebSocket,
   chartData,
   entrypoints,
+  buildProblems,
   defaultSizes,
   compressionAlgorithm,
   mode,
@@ -109,6 +112,7 @@ function renderViewer({
         <script>
           window.chartData = ${escapeJson(chartData)};
           window.entrypoints = ${escapeJson(entrypoints)};
+          window.buildProblems = ${escapeJson(buildProblems)};
           window.defaultSizes = ${escapeJson(defaultSizes)};
           window.compressionAlgorithm = ${escapeJson(compressionAlgorithm)};
         </script>
