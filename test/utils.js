@@ -1,4 +1,4 @@
-const { createAssetsFilter } = require("../src/utils");
+const { createAssetsFilter, defaultAnalyzerUrl } = require("../src/utils");
 
 describe("createAssetsFilter", () => {
   it("should create a noop filter if pattern is not set", () => {
@@ -50,5 +50,23 @@ describe("createAssetsFilter", () => {
     expect(filter("fooBar")).toBe(false);
     expect(filter("fooBARbaz")).toBe(false);
     expect(filter("bar-foo")).toBe(true);
+  });
+});
+
+describe("defaultAnalyzerUrl", () => {
+  it.each([
+    ["127.0.0.1", "http://127.0.0.1:8888"],
+    ["localhost", "http://localhost:8888"],
+    ["::1", "http://[::1]:8888"],
+    ["::", "http://[::]:8888"],
+  ])("should build a valid url for the host %s", (listenHost, expected) => {
+    const url = defaultAnalyzerUrl({
+      listenHost,
+      listenPort: 8888,
+      boundAddress: { address: listenHost, family: "", port: 8888 },
+    });
+
+    expect(url).toBe(expected);
+    expect(URL.canParse(url)).toBe(true);
   });
 });

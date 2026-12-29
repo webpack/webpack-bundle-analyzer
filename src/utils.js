@@ -1,6 +1,7 @@
 /** @typedef {import("net").AddressInfo} AddressInfo */
 /** @typedef {import("webpack").StatsAsset} StatsAsset */
 
+const { isIPv6 } = require("node:net");
 const { inspect, types } = require("node:util");
 const opener = require("opener");
 
@@ -67,7 +68,8 @@ function createAssetsFilter(excludePatterns) {
 /** @type {AnalyzerUrl} */
 function defaultAnalyzerUrl(options) {
   const { listenHost, boundAddress } = options;
-  return `http://${listenHost}:${/** @type {AddressInfo} */ (boundAddress).port}`;
+  const host = isIPv6(listenHost) ? `[${listenHost}]` : listenHost;
+  return `http://${host}:${/** @type {AddressInfo} */ (boundAddress).port}`;
 }
 
 /**
